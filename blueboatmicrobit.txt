@@ -1,0 +1,68 @@
+function stopMotors () {
+    motionbit.brakeMotor(MotionBitMotorChannel.M2)
+    motionbit.brakeMotor(MotionBitMotorChannel.M4)
+}
+
+function applyCommand () {
+    if (activeCommand == "W") {
+        // Forward
+        motionbit.runMotor(MotionBitMotorChannel.M2, MotionBitMotorDirection.Forward, speed)
+        motionbit.runMotor(MotionBitMotorChannel.M4, MotionBitMotorDirection.Forward, speed)
+        basic.showArrow(ArrowNames.North)
+    } else if (activeCommand == "S") {
+        // Backward
+        motionbit.runMotor(MotionBitMotorChannel.M2, MotionBitMotorDirection.Backward, speed)
+        motionbit.runMotor(MotionBitMotorChannel.M4, MotionBitMotorDirection.Backward, speed)
+        basic.showArrow(ArrowNames.South)
+    } else if (activeCommand == "A") {
+        // Turn Left (differential thrust)
+        motionbit.runMotor(MotionBitMotorChannel.M2, MotionBitMotorDirection.Backward, speed)
+        motionbit.runMotor(MotionBitMotorChannel.M4, MotionBitMotorDirection.Forward, speed)
+        basic.showArrow(ArrowNames.West)
+    } else if (activeCommand == "D") {
+        // Turn Right (differential thrust)
+        motionbit.runMotor(MotionBitMotorChannel.M2, MotionBitMotorDirection.Forward, speed)
+        motionbit.runMotor(MotionBitMotorChannel.M4, MotionBitMotorDirection.Backward, speed)
+        basic.showArrow(ArrowNames.East)
+    } else {
+        stopMotors()
+        basic.showIcon(IconNames.SmallSquare)
+    }
+}
+
+bluetooth.onBluetoothConnected(function () {
+    activeCommand = "X"
+    stopMotors()
+    basic.showIcon(IconNames.Yes)
+})
+
+bluetooth.onBluetoothDisconnected(function () {
+    activeCommand = "X"
+    stopMotors()
+    basic.showIcon(IconNames.No)
+})
+
+bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () {
+    command = bluetooth.uartReadUntil(serial.delimiters(Delimiters.NewLine)).trim()
+    if (command.substr(0, 2) == "S:") {
+        let newSpeed = parseInt(command.substr(2))
+        if (!isNaN(newSpeed)) {
+            speed = Math.constrain(newSpeed, 0, 100)
+            // Update motor speed immediately if currently moving
+            if (activeCommand != "X") {
+                applyCommand()
+            }
+        }
+    } else if (command == "W" || command == "A" || command == "S" || command == "D" || command == "X") {
+        activeCommand = command
+        applyCommand()
+    }
+})
+
+let command = ""
+let activeCommand = "X"
+let speed = 40
+
+stopMotors()
+bluetooth.startUartService()
+basic.showIcon(IconNames.Heart)
